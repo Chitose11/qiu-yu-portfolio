@@ -1,0 +1,717 @@
+/* ==========================================================================
+   2.5D Multi-Plane Parallax Engine Stylesheet
+   Fixed viewport stage + shared 16:9 overscan coordinate stack.
+   No pure #000000 / #ffffff tokens; zero card-based layout primitives.
+   ========================================================================== */
+
+.px-root {
+  position: relative;
+  width: 100%;
+  background: #141416;
+  color: #f3efe7;
+}
+
+.px-spacer {
+  position: relative;
+  width: 100%;
+  pointer-events: none;
+}
+
+.px-viewport {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #141416;
+  isolation: isolate;
+}
+
+/* ==========================================================================
+   Boot Loader (#stage-loader)
+   Hidden immediately with display: none in ?screenshot=1 mode.
+   ========================================================================== */
+
+.px-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  background: #141416;
+  color: #e9e4da;
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s ease;
+}
+
+.px-loader--ready {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.px-loader--hidden {
+  display: none !important;
+}
+
+.px-loader__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  letter-spacing: 0.14em;
+  font-size: 0.8125rem;
+  color: #cbc5ba;
+}
+
+.px-loader__line {
+  width: 4.5rem;
+  height: 1px;
+  background: rgba(233, 228, 218, 0.24);
+  overflow: hidden;
+  position: relative;
+}
+
+.px-loader__line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #e2c799;
+  transform-origin: left center;
+  animation: pxLoaderSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes pxLoaderSweep {
+  0% {
+    transform: translateX(-100%) scaleX(0.4);
+  }
+  50% {
+    transform: translateX(0%) scaleX(0.75);
+  }
+  100% {
+    transform: translateX(100%) scaleX(0.4);
+  }
+}
+
+/* ==========================================================================
+   Scene Container & Shared 16:9 Overscan Stack
+   All 16:9 layers (z-scene, titleSlot, z-mid, z-near, wipe, shutters) share
+   one exact 16:9 cover-sized coordinate box with 8% overscan so Z-alignment
+   never drifts across 16:10, 16:9, and portrait mobile viewports.
+   ========================================================================== */
+
+.px-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  contain: layout style;
+}
+
+.px-scene--interactive {
+  pointer-events: auto;
+}
+
+.px-scene--culled {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.px-stack-clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Shared 16:9 cover box + 8% overscan */
+.px-stage-169 {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(max(100vw, 100dvh * 16 / 9) * 1.08);
+  height: calc(max(100dvh, 100vw * 9 / 16) * 1.08);
+  transform: translate3d(-50%, -50%, 0);
+  pointer-events: none;
+  transform-origin: 50% 50%;
+}
+
+.px-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+}
+
+.px-layer--scene {
+  z-index: 1;
+}
+
+.px-layer--title {
+  z-index: 2;
+  display: grid;
+  place-items: center;
+}
+
+.px-layer--mid {
+  z-index: 3;
+}
+
+.px-layer--near {
+  z-index: 4;
+}
+
+.px-layer__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Transition overlay sibling sits strictly ABOVE both outgoing & incoming scenes */
+.px-transition-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.px-transition-overlay--culled {
+  visibility: hidden !important;
+}
+
+.px-shutter-panel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Subtle architectural seam fallback when a wipe/shutter image is absent */
+.px-wipe-fallback {
+  position: absolute;
+  top: -6%;
+  bottom: -6%;
+  width: 24%;
+  left: 38%;
+  pointer-events: none;
+}
+
+.px-shutter-fallback {
+  position: absolute;
+  top: -4%;
+  bottom: -4%;
+  width: 52%;
+  pointer-events: none;
+}
+
+.px-shutter-fallback--left {
+  left: 0;
+  border-right: 1px solid rgba(226, 199, 153, 0.22);
+}
+
+.px-shutter-fallback--right {
+  right: 0;
+  border-left: 1px solid rgba(226, 199, 153, 0.22);
+}
+
+/* ==========================================================================
+   Foreground Copy & UI Overlay
+   Generous edge insets; optional ultra-feathered radial veil ONLY when opted in.
+   ========================================================================== */
+
+.px-content {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding:
+    clamp(4.25rem, 8dvh, 6.25rem)
+    clamp(1.5rem, 4.8vw, 5.25rem)
+    clamp(2rem, 5dvh, 4rem);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.px-content--interactive {
+  pointer-events: auto;
+}
+
+.px-content--veil-left::before,
+.px-content--veil-right::before,
+.px-content--veil-center::before,
+.px-content--veil-bottom::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.px-content--veil-left::before {
+  background: radial-gradient(
+    closest-side at 28% 48%,
+    var(--px-veil-color, rgba(18, 17, 20, 0.56)) 0%,
+    rgba(18, 17, 20, 0) 100%
+  );
+}
+
+.px-content--veil-right::before {
+  background: radial-gradient(
+    closest-side at 72% 48%,
+    var(--px-veil-color, rgba(16, 20, 28, 0.56)) 0%,
+    rgba(16, 20, 28, 0) 100%
+  );
+}
+
+.px-content--veil-center::before {
+  background: radial-gradient(
+    closest-side at 50% 48%,
+    var(--px-veil-color, rgba(18, 18, 20, 0.52)) 0%,
+    rgba(18, 18, 20, 0) 100%
+  );
+}
+
+.px-content--veil-bottom::before {
+  background: radial-gradient(
+    closest-side at 50% 78%,
+    var(--px-veil-color, rgba(18, 17, 20, 0.52)) 0%,
+    rgba(18, 17, 20, 0) 100%
+  );
+}
+
+/* ==========================================================================
+   Minimal Bar-Free Corner Chrome
+   Completely hidden + inert at p = 0; reveals clean corner anchors on scroll.
+   ========================================================================== */
+
+.px-chrome {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(1.35rem, 2.8dvh, 2.25rem) clamp(1.35rem, 4.2vw, 4.25rem) 0;
+  pointer-events: none;
+  background: transparent;
+  transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.38s ease;
+}
+
+.px-chrome--hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.px-chrome--visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.px-chrome__brand,
+.px-chrome__action {
+  pointer-events: auto;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  margin: 0;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.28s ease, background-color 0.28s ease, border-color 0.28s ease, opacity 0.24s ease;
+}
+
+.px-chrome__brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  padding: 0.45rem 0.2rem;
+  font-size: clamp(0.95rem, 1.25vw, 1.08rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.px-chrome__brand-sub {
+  font-size: 0.78rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  opacity: 0.76;
+}
+
+.px-chrome__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(0.55rem, 1.2vw, 0.9rem);
+}
+
+.px-chrome__action {
+  padding: 0.58rem 1.2rem;
+  font-size: clamp(0.82rem, 1vw, 0.9rem);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  line-height: 1.25;
+}
+
+/* Dark scene -> warm ivory ink */
+.px-chrome--dark .px-chrome__brand {
+  color: #f3efe7;
+}
+
+.px-chrome--dark .px-chrome__action--secondary {
+  color: #f3efe7;
+  border-color: rgba(243, 239, 231, 0.48);
+  background: rgba(16, 15, 20, 0.74);
+  backdrop-filter: blur(8px);
+}
+
+.px-chrome--dark .px-chrome__action--secondary:hover,
+.px-chrome--dark .px-chrome__action--secondary:focus-visible {
+  border-color: #f3efe7;
+  background: rgba(16, 15, 20, 0.88);
+}
+
+.px-chrome--dark .px-chrome__action--primary {
+  color: #171716;
+  background: #dad3c5;
+  border-color: #dad3c5;
+}
+
+.px-chrome--dark .px-chrome__action--primary:hover,
+.px-chrome--dark .px-chrome__action--primary:focus-visible {
+  background: #e6dccb;
+  border-color: #e6dccb;
+}
+
+/* Light scene -> deep charcoal ink */
+.px-chrome--light .px-chrome__brand {
+  color: #181816;
+}
+
+.px-chrome--light .px-chrome__action--secondary {
+  color: #181816;
+  border-color: rgba(24, 24, 22, 0.42);
+  background: rgba(216, 209, 196, 0.88);
+}
+
+.px-chrome--light .px-chrome__action--secondary:hover,
+.px-chrome--light .px-chrome__action--secondary:focus-visible {
+  border-color: #181816;
+  background: rgba(216, 209, 196, 0.98);
+}
+
+.px-chrome--light .px-chrome__action--primary {
+  color: #f3efe7;
+  background: #181816;
+  border-color: #181816;
+}
+
+.px-chrome--light .px-chrome__action--primary:hover,
+.px-chrome--light .px-chrome__action--primary:focus-visible {
+  background: #33312d;
+  border-color: #33312d;
+}
+
+.px-chrome__brand:focus-visible,
+.px-chrome__action:focus-visible {
+  outline: 2px solid #e2c799;
+  outline-offset: 3px;
+}
+
+/* ==========================================================================
+   Native <dialog> Editorial Sheet (PortfolioDialog)
+   Zero cards — Swiss hairline typography, high contrast, full keyboard support.
+   ========================================================================== */
+
+.px-dialog {
+  width: min(56rem, calc(100vw - 2rem));
+  max-width: 100%;
+  max-height: min(86dvh, 52rem);
+  margin: auto;
+  padding: 0;
+  border: 1px solid rgba(243, 239, 231, 0.16);
+  border-radius: 3px;
+  background: #161618;
+  color: #f3efe7;
+  box-shadow: 0 32px 84px rgba(10, 10, 12, 0.62);
+  overflow: hidden;
+}
+
+.px-dialog--light {
+  background: #f0ebe1;
+  color: #181816;
+  border-color: rgba(24, 24, 22, 0.16);
+  box-shadow: 0 32px 84px rgba(24, 24, 22, 0.24);
+}
+
+.px-dialog::backdrop {
+  background: rgba(14, 14, 16, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.px-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: pxDialogIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes pxDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.px-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: clamp(1.35rem, 2.8vw, 2.25rem) clamp(1.4rem, 3.2vw, 2.6rem) clamp(1rem, 2vw, 1.4rem);
+  border-bottom: 1px solid currentColor;
+  border-bottom-color: rgba(243, 239, 231, 0.14);
+}
+
+.px-dialog--light .px-dialog__header {
+  border-bottom-color: rgba(24, 24, 22, 0.14);
+}
+
+.px-dialog__title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.px-dialog__desc {
+  margin: 0.45rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #cbc5ba;
+}
+
+.px-dialog--light .px-dialog__desc {
+  color: #4c4943;
+}
+
+.px-dialog__close {
+  flex-shrink: 0;
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(243, 239, 231, 0.28);
+  border-radius: 2px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.px-dialog--light .px-dialog__close {
+  border-color: rgba(24, 24, 22, 0.28);
+}
+
+.px-dialog__close:hover,
+.px-dialog__close:focus-visible {
+  background: rgba(243, 239, 231, 0.1);
+  border-color: currentColor;
+  outline: none;
+}
+
+.px-dialog--light .px-dialog__close:hover,
+.px-dialog--light .px-dialog__close:focus-visible {
+  background: rgba(24, 24, 22, 0.08);
+}
+
+.px-dialog__body {
+  overflow-y: auto;
+  padding: clamp(1.25rem, 2.8vw, 2.25rem) clamp(1.4rem, 3.2vw, 2.6rem) clamp(1.75rem, 3.5vw, 2.75rem);
+  overscroll-behavior: contain;
+}
+
+/* Editorial non-card ledger inside Resume / Works sheets */
+.px-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 2.1rem;
+}
+
+.px-sheet__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.px-sheet__heading {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #e2c799;
+}
+
+.px-dialog--light .px-sheet__heading {
+  color: #5a4630;
+}
+
+.px-sheet__rows {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid rgba(243, 239, 231, 0.14);
+}
+
+.px-dialog--light .px-sheet__rows {
+  border-top-color: rgba(24, 24, 22, 0.14);
+}
+
+.px-sheet__row {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, 11rem) 1fr;
+  gap: 0.65rem 1.75rem;
+  padding: 0.95rem 0;
+  border-bottom: 1px solid rgba(243, 239, 231, 0.12);
+  align-items: baseline;
+}
+
+.px-dialog--light .px-sheet__row {
+  border-bottom-color: rgba(24, 24, 22, 0.12);
+}
+
+.px-sheet__meta {
+  font-size: 0.85rem;
+  color: #b7b1a6;
+  font-variant-numeric: tabular-nums;
+}
+
+.px-dialog--light .px-sheet__meta {
+  color: #5b574f;
+}
+
+.px-sheet__primary {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+  color: inherit;
+}
+
+.px-sheet__text {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: #d6d0c5;
+}
+
+.px-dialog--light .px-sheet__text {
+  color: #36342f;
+}
+
+.px-sheet__link-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 13.5rem) 1fr auto;
+  gap: 0.5rem 1.4rem;
+  padding: 0.88rem 0;
+  border-bottom: 1px solid rgba(243, 239, 231, 0.12);
+  align-items: baseline;
+  color: inherit;
+  text-decoration: none;
+  transition: opacity 0.2s ease, padding-left 0.22s ease;
+}
+
+.px-dialog--light .px-sheet__link-row {
+  border-bottom-color: rgba(24, 24, 22, 0.12);
+}
+
+.px-sheet__link-row:hover,
+.px-sheet__link-row:focus-visible {
+  padding-left: 0.45rem;
+  outline: none;
+}
+
+.px-sheet__contact-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  padding-top: 0.5rem;
+  align-items: center;
+}
+
+.px-sheet__contact-link {
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.95rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-bottom: 1px solid rgba(226, 199, 153, 0.45);
+  padding-bottom: 0.15rem;
+}
+
+.px-dialog--light .px-sheet__contact-link {
+  border-bottom-color: rgba(24, 24, 22, 0.38);
+}
+
+/* ==========================================================================
+   Responsive & Reduced-Motion Refinements
+   ========================================================================== */
+
+@media (max-width: 720px) {
+  .px-chrome {
+    padding: 1.05rem 1.15rem 0;
+  }
+
+  .px-chrome__brand-sub {
+    display: none;
+  }
+
+  .px-chrome__action {
+    padding: 0.46rem 0.78rem;
+    font-size: 0.82rem;
+  }
+
+  .px-content {
+    padding: 4.2rem 1.25rem 2.25rem;
+  }
+
+  .px-sheet__row,
+  .px-sheet__link-row {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .px-loader,
+  .px-chrome,
+  .px-dialog[open] {
+    transition: none;
+    animation: none;
+  }
+}
